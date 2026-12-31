@@ -1,4 +1,4 @@
-// Workspace titles open the main chat. Only explicit resume and empty workspaces restore the layout.
+// Switching workspaces restores the last layout. Clicking the active workspace opens its main chat.
 import { memo, useEffect, useMemo } from "react";
 import { Text, View } from "react-native";
 import { useAgent, usePaseo, useTranslation, useWorkspace, type AgentRef, type TerminalRef } from "@getpaseo/plugin/client";

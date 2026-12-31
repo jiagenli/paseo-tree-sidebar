@@ -97,7 +97,7 @@ function navigation(options: {
       openAgent(ref: AgentRef) { events.push("chat:" + ref.key); },
     },
   } as unknown as PluginSidebarViewProps;
-  const owners = new Map([[main.key, home.key], [peer.key, home.key],
+  const owners = new Map([[main.key, home.key], [peer.key, home.key], [chat("other-main").key, other.key],
     [chat(main.id, "there").key, ws(home.id, "there").key], [chat(peer.id, "there").key, ws(home.id, "there").key]]);
   const store = createKeyedStore<boolean>();
   let frame: (() => void) | null = null;
@@ -114,18 +114,36 @@ function navigation(options: {
   return { nav, events, active, owners, store, render: () => frame?.() };
 }
 
-test("workspace title opens its main chat even when already inside it. Missing or foreign chats resume the workspace", () => {
+test("switching workspaces restores layout; clicking the active workspace opens its main chat", () => {
+  const otherMain = chat("other-main");
+  const remote = ws(home.id, "there");
+  const remoteMain = chat(main.id, "there");
   const { nav, events, active, store } = navigation();
   nav.openWorkspaceRow(home, main);
   assert.equal(store.get(main.key), true);
   active.agent = main;
   nav.resumeWorkspace(home);
   nav.openWorkspaceRow(other);
+  nav.openWorkspaceRow(other, otherMain);
+  assert.equal(store.get(other.key), true);
+  assert.equal(store.get(otherMain.key), undefined);
   nav.openWorkspaceRow(other, main);
-  nav.openWorkspaceRow(ws(home.id, "there"), main);
-  nav.openWorkspaceRow(ws(home.id, "there"), chat(main.id, "there"));
-  assert.deepEqual(events, ["chat:" + main.key, "chat:" + peer.key, "workspace:" + other.key, "workspace:" + other.key,
-    "workspace:" + ws(home.id, "there").key, "chat:" + chat(main.id, "there").key]);
+  nav.openWorkspaceRow(remote, main);
+  nav.openWorkspaceRow(remote, remoteMain);
+  active.workspace = remote;
+  nav.openWorkspaceRow(remote, main);
+  nav.openWorkspaceRow(remote, remoteMain);
+  assert.deepEqual(events, [
+    "chat:" + main.key,
+    "chat:" + peer.key,
+    "workspace:" + other.key,
+    "workspace:" + other.key,
+    "workspace:" + other.key,
+    "workspace:" + remote.key,
+    "workspace:" + remote.key,
+    "workspace:" + remote.key,
+    "chat:" + remoteMain.key,
+  ]);
   nav.dispose();
 });
 
@@ -147,14 +165,18 @@ test("resume reuses an open file after a title click and never resurrects a clos
   nav.dispose();
 });
 
-test("a late tap wins and an archived or moved chat is never opened by a pending title tap", () => {
-  const { nav, events, owners, render } = navigation({ delayed: true });
+test("a late tap wins and an archived, moved, or switched-away chat is never forced open by a pending title tap", () => {
+  const { nav, events, active, owners, render } = navigation({ delayed: true });
   nav.openWorkspaceRow(home, main);
   nav.openAgentRow(peer);
   render();
   nav.openWorkspaceRow(home, main);
   owners.set(main.key, other.key);
   render();
-  assert.deepEqual(events, ["chat:" + peer.key, "workspace:" + home.key]);
+  owners.set(main.key, home.key);
+  nav.openWorkspaceRow(home, main);
+  active.workspace = other;
+  render();
+  assert.deepEqual(events, ["chat:" + peer.key, "workspace:" + home.key, "workspace:" + home.key]);
   nav.dispose();
 });

@@ -198,9 +198,10 @@ export function createRowNavigationController(deps: {
       return deps.getView();
     },
     openWorkspaceRow(workspace, main) {
-      if (!main || !belongs(workspace, main)) return openLayout(workspace, false);
+      const here = deps.getView().active?.workspace?.key === workspace.key;
+      if (!here || !main || !belongs(workspace, main)) return openLayout(workspace, false);
       trigger(main.key, view => {
-        if (!belongs(workspace, main)) {
+        if (view.active?.workspace?.key !== workspace.key || !belongs(workspace, main)) {
           reconcileHostActive(deps.getHostActiveMap());
           view.navigation.openWorkspace(workspace);
           return;
